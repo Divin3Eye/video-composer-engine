@@ -38,6 +38,7 @@ impl VideoEncoder {
 
         let size = format!("{}x{}", plan.output.width, plan.output.height);
         let fps = format!("{}", plan.output.fps);
+        let preset = std::env::var("VCE_X264_PRESET").unwrap_or_else(|_| "veryfast".to_string());
         let mut child = Command::new("ffmpeg")
             .args([
                 "-y",
@@ -58,7 +59,7 @@ impl VideoEncoder {
                 "-c:v",
                 "libx264",
                 "-preset",
-                "medium",
+                &preset,
                 "-pix_fmt",
                 "yuv420p",
                 "-movflags",

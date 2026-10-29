@@ -12,6 +12,7 @@ Rust v0 foundation for a JSON-driven video compositor. An edit plan describes ou
 ```sh
 cargo build
 cargo test
+cargo build --release -p vce-cli
 ```
 
 ## Usage
@@ -20,6 +21,16 @@ cargo test
 cargo run -p vce-cli -- render examples/demo_ep3.plan.json -o out/demo_ep3.mp4
 cargo run -p vce-cli -- render examples/demo_ep3.plan.json --validate-only
 ```
+
+Release render (faster x264 preset):
+
+```sh
+cargo build --release -p vce-cli
+./target/release/vce render examples/demo_ep3.plan.json -o out/demo_ep3.mp4
+```
+
+The libx264 encode preset defaults to `veryfast` and can be overridden with the
+`VCE_X264_PRESET` environment variable (e.g. `VCE_X264_PRESET=ultrafast`).
 
 The CLI exits nonzero when the plan fails validation.
 

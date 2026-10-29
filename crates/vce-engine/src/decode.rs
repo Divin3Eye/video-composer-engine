@@ -60,6 +60,7 @@ pub struct FrameDecoder {
     cache: HashMap<(String, u32), Arc<DecodedFrame>>,
     order: VecDeque<(String, u32)>,
     capacity: usize,
+    last_frame: HashMap<String, (u32, Arc<DecodedFrame>)>,
 }
 
 impl FrameDecoder {
@@ -85,6 +86,7 @@ impl FrameDecoder {
             cache: HashMap::new(),
             order: VecDeque::new(),
             capacity: DEFAULT_CACHE_FRAMES,
+            last_frame: HashMap::new(),
         }
     }
 
@@ -94,6 +96,7 @@ impl FrameDecoder {
             cache: HashMap::new(),
             order: VecDeque::new(),
             capacity: DEFAULT_CACHE_FRAMES,
+            last_frame: HashMap::new(),
         }
     }
 
@@ -158,6 +161,11 @@ impl FrameDecoder {
         if let Some(frame) = self.get_cached(asset_id, index) {
             return Ok(frame);
         }
+        if let Some((last_index, frame)) = self.last_frame.get(asset_id) {
+            if *last_index == index {
+                return Ok(Arc::clone(frame));
+            }
+        }
         let (path, kind, width, height, fps) = {
             let info = self
                 .assets
@@ -182,6 +190,7 @@ impl FrameDecoder {
                 let frame = extract_single_frame(&path, width, height)?;
                 let frame = Arc::new(frame);
                 self.insert(asset_id, 0, Arc::clone(&frame));
+                self.last_frame.insert(asset_id.to_string(), (0, Arc::clone(&frame)));
                 Ok(frame)
             }
             AssetKind::Video => {
@@ -196,6 +205,11 @@ impl FrameDecoder {
                 }
                 for (offset, frame) in frames.into_iter().enumerate() {
                     self.insert(asset_id, chunk_start + offset as u32, Arc::new(frame));
+                }
+                if let Some(frame) = self.get_cached(asset_id, index) {
+                    self.last_frame
+                        .insert(asset_id.to_string(), (index, Arc::clone(&frame)));
+                    return Ok(frame);
                 }
                 self.get_cached(asset_id, index).with_context(|| {
                     format!(

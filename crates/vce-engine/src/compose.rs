@@ -149,11 +149,13 @@ impl CompositorBackend for CpuCompositor {
                         }
                     }
                 }
+                LayerType::Audio => {}
                 _ => {
-                    let Some(base) = self.rasterize(ctx.plan, layer, ctx.time)? else {
+                    let resolved = resolve_transform(ctx.plan, layer, ctx.time);
+                    let speed = resolve_speed(ctx.plan, layer, ctx.time);
+                    let Some(base) = self.rasterize(layer, ctx.time, speed)? else {
                         continue;
                     };
-                    let resolved = resolve_transform(ctx.plan, layer, ctx.time);
                     let world = world_matrix(
                         ctx.plan,
                         layer,
@@ -191,9 +193,9 @@ impl CompositorBackend for CpuCompositor {
 impl CpuCompositor {
     fn rasterize(
         &mut self,
-        _plan: &Plan,
         layer: &Layer,
         time: f64,
+        speed: f64,
     ) -> Result<Option<Arc<LayerRaster>>> {
         if matches!(
             layer.layer_type,
@@ -209,7 +211,7 @@ impl CpuCompositor {
                     .asset_id
                     .as_deref()
                     .ok_or_else(|| anyhow::anyhow!("layer {} has no asset_id", layer.id))?;
-                let source_time = layer.source_in.unwrap_or(0.0) + (time - layer.in_sec);
+                let source_time = layer.source_in.unwrap_or(0.0) + (time - layer.in_sec) * speed;
                 let source_time = match layer.source_out {
                     Some(out) if source_time >= out => (out - 1e-6).max(0.0),
                     _ => source_time,
@@ -245,7 +247,7 @@ impl CpuCompositor {
             }
             LayerType::Shape => render_shape(layer),
             LayerType::Text => render_text(layer),
-            LayerType::Adjustment | LayerType::Null => return Ok(None),
+            LayerType::Adjustment | LayerType::Null | LayerType::Audio => return Ok(None),
         };
         let raster = Arc::new(raster);
         if matches!(
@@ -380,6 +382,17 @@ impl ResolvedTransform {
             opacity,
         }
     }
+}
+
+fn resolve_speed(_plan: &Plan, layer: &Layer, time: f64) -> f64 {
+    let mut speed = layer.speed.unwrap_or(1.0);
+    let local_time = (time - layer.in_sec).max(0.0);
+    if let Some(keyframes) = &layer.keyframes {
+        if let Some(value) = sample_property(keyframes, "speed", local_time) {
+            speed = value;
+        }
+    }
+    speed
 }
 
 fn resolve_transform(_plan: &Plan, layer: &Layer, time: f64) -> ResolvedTransform {
@@ -1020,6 +1033,8 @@ mod tests {
             asset_id: None,
             source_in: None,
             source_out: None,
+            speed: None,
+            volume: None,
             content: None,
             font_size: None,
             font_family: None,

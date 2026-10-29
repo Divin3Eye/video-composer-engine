@@ -50,6 +50,7 @@ Current required effect params:
 - `gaussian_blur`: `sigma`
 - `glow`: `intensity`, `radius`
 - `vignette`: `amount`
+- `chromatic_aberration`: `amount` (pixels of R/B channel split horizontally; G stays)
 
 ## VEI facts
 

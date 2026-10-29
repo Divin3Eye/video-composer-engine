@@ -126,6 +126,12 @@ pub struct Layer {
     pub source_in: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_out: Option<f64>,
+    /// Playback speed multiplier for time remap. `source_time = source_in + (t - in) * speed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<f64>,
+    /// Playback volume multiplier for audio layers (0..=1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -154,6 +160,7 @@ pub struct Layer {
 #[serde(rename_all = "lowercase")]
 pub enum LayerType {
     Video,
+    Audio,
     Image,
     Text,
     Shape,
@@ -292,6 +299,7 @@ pub enum EffectType {
     GaussianBlur,
     Glow,
     Vignette,
+    ChromaticAberration,
 }
 
 impl EffectType {
@@ -304,6 +312,7 @@ impl EffectType {
             Self::GaussianBlur => &["sigma"],
             Self::Glow => &["intensity", "radius"],
             Self::Vignette => &["amount"],
+            Self::ChromaticAberration => &["amount"],
         }
     }
 }
@@ -538,6 +547,55 @@ fn validate_layer(
                         format!("{path}.source_out"),
                         "invalid_source_range",
                         "source_out must be greater than source_in",
+                    ));
+                }
+            }
+            if let Some(speed) = layer.speed {
+                if !speed.is_finite() || speed <= 0.0 {
+                    errors.push(ValidationError::new(
+                        format!("{path}.speed"),
+                        "invalid_speed",
+                        "speed must be a finite number greater than zero",
+                    ));
+                }
+            }
+        }
+        LayerType::Audio => {
+            match layer.asset_id.as_deref() {
+                None | Some("") => errors.push(ValidationError::new(
+                    format!("{path}.asset_id"),
+                    "missing_asset",
+                    "audio layers require an asset_id",
+                )),
+                Some(asset_id) => match asset_kinds.get(asset_id) {
+                    None => errors.push(ValidationError::new(
+                        format!("{path}.asset_id"),
+                        "missing_asset",
+                        format!("unknown asset {asset_id}"),
+                    )),
+                    Some(AssetKind::Video) | Some(AssetKind::Audio) => {}
+                    Some(_) => errors.push(ValidationError::new(
+                        format!("{path}.asset_id"),
+                        "asset_kind_mismatch",
+                        format!("asset {asset_id} is not an audio source"),
+                    )),
+                },
+            }
+            if let Some(source_in) = layer.source_in {
+                if !source_in.is_finite() || source_in < 0.0 {
+                    errors.push(ValidationError::new(
+                        format!("{path}.source_in"),
+                        "invalid_source_in",
+                        "source_in must be a finite, non-negative number",
+                    ));
+                }
+            }
+            if let Some(volume) = layer.volume {
+                if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
+                    errors.push(ValidationError::new(
+                        format!("{path}.volume"),
+                        "invalid_volume",
+                        "volume must be within 0..=1",
                     ));
                 }
             }
@@ -895,6 +953,26 @@ mod tests {
         plan.layers[0].out = start;
         let errors = validate_plan(&plan).expect_err("plan should fail");
         assert!(errors.iter().any(|e| e.code == "invalid_time_range"));
+    }
+
+    #[test]
+    fn speed_out_of_range_is_reported() {
+        let mut plan = good_plan();
+        plan.layers[1].speed = Some(0.0);
+        let errors = validate_plan(&plan).expect_err("plan should fail");
+        assert!(errors.iter().any(|e| e.code == "invalid_speed"));
+    }
+
+    #[test]
+    fn chromatic_aberration_requires_amount() {
+        let mut plan = good_plan();
+        plan.layers[0].effects = Some(vec![Effect {
+            effect_type: EffectType::ChromaticAberration,
+            params: Map::new(),
+            enabled: true,
+        }]);
+        let errors = validate_plan(&plan).expect_err("plan should fail");
+        assert!(errors.iter().any(|e| e.code == "missing_effect_param"));
     }
 
     #[test]

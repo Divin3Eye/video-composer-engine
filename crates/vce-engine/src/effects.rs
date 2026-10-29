@@ -1,8 +1,8 @@
 //! Deterministic CPU image effects applied to RGBA8 buffers.
 //!
-//! Supported effects: `color_grade`, `curves`, `gaussian_blur`, `glow`, and
-//! `vignette`. `lut` is accepted by validation but is a pass-through in this
-//! increment (no `.cube` reader yet).
+//! Supported effects: `color_grade`, `curves`, `gaussian_blur`, `glow`,
+//! `vignette`, and `chromatic_aberration`. `lut` is accepted by validation but
+//! is a pass-through in this increment (no `.cube` reader yet).
 
 use serde_json::Value;
 use std::collections::HashMap;
@@ -49,6 +49,10 @@ pub fn apply_effect(rgba: &mut [u8], width: u32, height: u32, effect: &Effect) {
         EffectType::Vignette => {
             let amount = param_f64(effect, "amount").unwrap_or(0.0);
             vignette(rgba, w, h, amount);
+        }
+        EffectType::ChromaticAberration => {
+            let amount = param_f64(effect, "amount").unwrap_or(0.0);
+            chromatic_aberration(rgba, w, h, amount);
         }
         EffectType::Lut => {}
     }
@@ -255,6 +259,27 @@ fn to_u8(value: f64) -> u8 {
     (value * 255.0).round().clamp(0.0, 255.0) as u8
 }
 
+fn chromatic_aberration(rgba: &mut [u8], w: usize, h: usize, amount: f64) {
+    if amount <= 0.0 || w == 0 || h == 0 {
+        return;
+    }
+    let mut out = rgba.to_vec();
+    let max_x = w as usize - 1;
+    for y in 0..h {
+        for x in 0..w {
+            let src_idx = (y * w + x) * 4;
+            let red_x = ((x as f64 + amount).round() as usize).clamp(0, max_x);
+            let blue_x = ((x as f64 - amount).round() as usize).clamp(0, max_x);
+            let dst_idx = (y * w + x) * 4;
+            out[dst_idx] = rgba[(y * w + red_x) * 4];
+            out[dst_idx + 1] = rgba[src_idx + 1];
+            out[dst_idx + 2] = rgba[(y * w + blue_x) * 4 + 2];
+            out[dst_idx + 3] = rgba[src_idx + 3];
+        }
+    }
+    rgba.copy_from_slice(&out);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -273,6 +298,14 @@ mod tests {
         let corner = rgba[0];
         let center = rgba[(2 * 5 + 2) * 4];
         assert!(corner < center);
+    }
+
+    #[test]
+    fn chromatic_aberration_shifts_red_and_blue() {
+        let mut rgba = vec![10, 20, 30, 255, 200, 210, 220, 255];
+        chromatic_aberration(&mut rgba, 2, 1, 1.0);
+        assert_eq!(&rgba[0..4], &[200, 20, 30, 255]);
+        assert_eq!(&rgba[4..8], &[200, 210, 30, 255]);
     }
 
     #[test]

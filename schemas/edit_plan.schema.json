@@ -52,7 +52,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "type": {
-          "enum": ["video", "image", "text", "shape", "solid", "adjustment", "null"]
+          "enum": ["video", "audio", "image", "text", "shape", "solid", "adjustment", "null"]
         },
         "name": { "type": "string" },
         "in": { "type": "number", "minimum": 0 },
@@ -80,6 +80,8 @@
         "asset_id": { "type": "string" },
         "source_in": { "type": "number", "minimum": 0 },
         "source_out": { "type": "number", "minimum": 0 },
+        "speed": { "type": "number", "exclusiveMinimum": 0 },
+        "volume": { "type": "number", "minimum": 0, "maximum": 1 },
         "content": { "type": "string" },
         "font_size": { "type": "number", "exclusiveMinimum": 0 },
         "font_family": { "type": "string" },
@@ -95,6 +97,10 @@
       "allOf": [
         {
           "if": { "properties": { "type": { "const": "video" } }, "required": ["type"] },
+          "then": { "required": ["asset_id"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "audio" } }, "required": ["type"] },
           "then": { "required": ["asset_id"] }
         },
         {
@@ -157,7 +163,7 @@
       "required": ["type"],
       "properties": {
         "type": {
-          "enum": ["color_grade", "curves", "lut", "gaussian_blur", "glow", "vignette"]
+          "enum": ["color_grade", "curves", "lut", "gaussian_blur", "glow", "vignette", "chromatic_aberration"]
         },
         "params": { "type": "object" },
         "enabled": { "type": "boolean", "default": true }
