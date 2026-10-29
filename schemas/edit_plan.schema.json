@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/video-composer-engine/edit_plan.schema.json",
+  "title": "Video Composer Engine Edit Plan",
+  "description": "Version 0.1.0 edit plan. Times are seconds. Layer `in` is inclusive, `out` is exclusive. Layers are a flat list ordered by z_order (higher renders on top).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "output", "layers"],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "output": { "$ref": "#/$defs/output" },
+    "assets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/asset" }
+    },
+    "layers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/layer" }
+    },
+    "vei": { "$ref": "#/$defs/vei" }
+  },
+  "$defs": {
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "fps"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "fps": { "type": "number", "exclusiveMinimum": 0 },
+        "duration_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "pixel_format": { "enum": ["rgba8", "yuv420p"], "default": "yuv420p" },
+        "background": { "$ref": "#/$defs/color" }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "kind"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["video", "image", "audio", "lut"] }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "in", "out", "z_order"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": {
+          "enum": ["video", "image", "text", "shape", "solid", "adjustment", "null"]
+        },
+        "name": { "type": "string" },
+        "in": { "type": "number", "minimum": 0 },
+        "out": { "type": "number" },
+        "z_order": { "type": "integer" },
+        "parent_id": { "type": ["string", "null"] },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 },
+        "blend_mode": {
+          "enum": ["normal", "multiply", "screen", "overlay", "add", "soft_light"],
+          "default": "normal"
+        },
+        "transform": { "$ref": "#/$defs/transform" },
+        "keyframes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/keyframe" }
+          }
+        },
+        "mask": { "$ref": "#/$defs/mask" },
+        "effects": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/effect" }
+        },
+        "asset_id": { "type": "string" },
+        "source_in": { "type": "number", "minimum": 0 },
+        "source_out": { "type": "number", "minimum": 0 },
+        "content": { "type": "string" },
+        "font_size": { "type": "number", "exclusiveMinimum": 0 },
+        "font_family": { "type": "string" },
+        "color": { "$ref": "#/$defs/color" },
+        "align": { "enum": ["left", "center", "right"] },
+        "shape": { "enum": ["rect", "ellipse"] },
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 },
+        "fill": { "$ref": "#/$defs/color" },
+        "stroke": { "$ref": "#/$defs/color" },
+        "stroke_width": { "type": "number", "minimum": 0 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "video" } }, "required": ["type"] },
+          "then": { "required": ["asset_id"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "image" } }, "required": ["type"] },
+          "then": { "required": ["asset_id"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "text" } }, "required": ["type"] },
+          "then": { "required": ["content", "font_size", "color"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "shape" } }, "required": ["type"] },
+          "then": { "required": ["shape", "width", "height", "fill"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "solid" } }, "required": ["type"] },
+          "then": { "required": ["color"] }
+        }
+      ]
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "number", "default": 0 },
+        "y": { "type": "number", "default": 0 },
+        "scale_x": { "type": "number", "default": 1 },
+        "scale_y": { "type": "number", "default": 1 },
+        "rotation_deg": { "type": "number", "default": 0 },
+        "anchor_x": { "type": "number", "default": 0.5 },
+        "anchor_y": { "type": "number", "default": 0.5 }
+      }
+    },
+    "keyframe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["t", "v"],
+      "properties": {
+        "t": { "type": "number", "minimum": 0 },
+        "v": {},
+        "easing": { "enum": ["linear", "ease_in", "ease_out", "ease_in_out"] }
+      }
+    },
+    "mask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["rect", "ellipse", "none"] },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 },
+        "feather": { "type": "number", "minimum": 0 }
+      }
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": ["color_grade", "curves", "lut", "gaussian_blur", "glow", "vignette"]
+        },
+        "params": { "type": "object" },
+        "enabled": { "type": "boolean", "default": true }
+      }
+    },
+    "vei": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "video_id": { "type": "string" },
+        "measurement_refs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/measurement_ref" }
+        }
+      }
+    },
+    "measurement_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["measurement_id"],
+      "properties": {
+        "measurement_id": { "type": "string", "minLength": 1 },
+        "timestamp": { "type": "number", "minimum": 0 }
+      }
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    }
+  }
+}

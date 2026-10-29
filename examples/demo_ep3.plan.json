@@ -1,0 +1,101 @@
+{
+  "schema_version": "0.1.0",
+  "output": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "duration_seconds": 5.0,
+    "pixel_format": "yuv420p",
+    "background": "#101820"
+  },
+  "assets": [
+    { "id": "ep3_clip", "path": "media/ep3/clip.mp4", "kind": "video" },
+    { "id": "ep3_logo", "path": "media/ep3/logo.png", "kind": "image" }
+  ],
+  "layers": [
+    {
+      "id": "background",
+      "type": "solid",
+      "name": "Background",
+      "in": 0.0,
+      "out": 5.0,
+      "z_order": 0,
+      "color": "#101820"
+    },
+    {
+      "id": "clip",
+      "type": "video",
+      "name": "Episode 3 clip",
+      "in": 0.0,
+      "out": 5.0,
+      "z_order": 10,
+      "asset_id": "ep3_clip",
+      "opacity": 1.0,
+      "blend_mode": "normal",
+      "effects": [
+        {
+          "type": "color_grade",
+          "params": {
+            "exposure": 0.0,
+            "contrast": 1.0,
+            "saturation": 1.0
+          },
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "logo_parent",
+      "type": "null",
+      "name": "Logo rig",
+      "in": 0.0,
+      "out": 5.0,
+      "z_order": 20
+    },
+    {
+      "id": "logo",
+      "type": "image",
+      "name": "Logo",
+      "in": 1.0,
+      "out": 4.5,
+      "z_order": 21,
+      "asset_id": "ep3_logo",
+      "parent_id": "logo_parent",
+      "opacity": 0.95,
+      "keyframes": {
+        "transform.x": [
+          { "t": 0.0, "v": -120.0, "easing": "ease_out" },
+          { "t": 2.0, "v": 0.0, "easing": "ease_in_out" }
+        ]
+      }
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "name": "Episode title",
+      "in": 0.5,
+      "out": 4.0,
+      "z_order": 30,
+      "content": "Episode 3",
+      "font_size": 96.0,
+      "font_family": "Inter",
+      "color": "#F2F5F7",
+      "align": "center",
+      "transform": {
+        "x": 0.0,
+        "y": 360.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0,
+        "rotation_deg": 0.0,
+        "anchor_x": 0.5,
+        "anchor_y": 0.5
+      }
+    }
+  ],
+  "vei": {
+    "video_id": "ep3",
+    "measurement_refs": [
+      { "measurement_id": "ep3-loudness", "timestamp": 0.0 }
+    ]
+  }
+}
