@@ -1134,6 +1134,32 @@ mod tests {
     }
 
     #[test]
+    fn punch_scale_keyframes_interpolate() {
+        let mut frames = HashMap::new();
+        for property in ["transform.scale_x", "transform.scale_y"] {
+            frames.insert(
+                property.to_string(),
+                vec![
+                    Keyframe {
+                        t: 0.0,
+                        v: json!(1.0),
+                        easing: Some(Easing::Linear),
+                    },
+                    Keyframe {
+                        t: 0.5,
+                        v: json!(1.4),
+                        easing: None,
+                    },
+                ],
+            );
+        }
+        let scale_x = sample_property(&frames, "transform.scale_x", 0.25).unwrap();
+        let scale_y = sample_property(&frames, "transform.scale_y", 0.25).unwrap();
+        assert!((scale_x - 1.2).abs() < 1e-9);
+        assert!((scale_y - 1.2).abs() < 1e-9);
+    }
+
+    #[test]
     fn easing_midpoints_are_stable() {
         assert!((ease(Easing::Linear, 0.5) - 0.5).abs() < 1e-9);
         assert!(ease(Easing::EaseIn, 0.5) < 0.5);

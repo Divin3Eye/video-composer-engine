@@ -52,6 +52,23 @@ Current required effect params:
 - `vignette`: `amount`
 - `chromatic_aberration`: `amount` (pixels of R/B channel split horizontally; G stays)
 
+## Keyframes: zoom punch and camera shake
+
+`zoom_punch` and `camera_shake` do not need dedicated effect types. Use transform
+keyframes, which compose already samples per layer (including keyframes on parent
+nulls, at the same timeline time):
+
+- Zoom punch: keyframe `transform.scale_x` and `transform.scale_y` together
+  (for example `1.0` at `t=0`, `1.4` at `t=0.15`, `1.0` at `t=0.35`, all
+  `ease_out`). Scale is centered on `transform.anchor_x/anchor_y` (`0.5`, `0.5`).
+- Camera shake: keyframe `transform.x` and `transform.y` with small, rapidly
+  alternating values in canvas pixels (for example `-6`, `5`, `-4`, `3` over a
+  few frames) and `easing: "linear"`.
+- Keyframe times are seconds relative to the layer's `in`; values clamp to the
+  first/last keyframe outside the keyed range.
+- For a whole-scene punch or shake, parent the layers to a `null` layer and
+  keyframe the null's transform.
+
 ## VEI facts
 
 - VEI metadata is optional and opaque to the engine.
