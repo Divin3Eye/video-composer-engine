@@ -67,3 +67,7 @@ v0 clears each `FrameBuffer` to the plan background color. The next increment ad
 ## Future GPU backend
 
 `gpu.rs` is a stub (`// GPU backend later.`). A GPU implementation will implement the same `CompositorBackend` trait, keeping plan parsing, validation, and encoding unchanged. GPU work is not started, and 3D is deferred indefinitely.
+
+## Styles and presets
+
+See [style-targets.md](style-targets.md). The compositor is general-purpose; cinematic, vlog, gaming, podcast, and kinetic-social looks are plan/preset concerns, not separate engine modes. 3D remains deferred.

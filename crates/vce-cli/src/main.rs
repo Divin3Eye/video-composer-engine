@@ -2,6 +2,7 @@ use anyhow::{bail, Result};
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Instant;
 
 #[derive(Debug, Parser)]
 #[command(name = "vce", version, about = "Video Composer Engine CLI")]
@@ -54,8 +55,11 @@ fn run(cli: Cli) -> Result<()> {
             let Some(output) = output else {
                 bail!("missing output path; pass -o <out.mp4> (or use --validate-only)");
             };
+            let started = Instant::now();
             vce_engine::render_plan(&plan, &output)?;
+            let elapsed = started.elapsed().as_secs_f64();
             println!("wrote {}", output.display());
+            println!("render time: {:.2}s", elapsed);
             Ok(())
         }
     }

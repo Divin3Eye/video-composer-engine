@@ -66,3 +66,7 @@ Current required effect params:
 - `z_order` is an integer.
 - `opacity` is within `0..=1`.
 - Enums are closed; unknown values fail parsing.
+
+## Styles
+
+Read `docs/style-targets.md`. The engine is general-purpose; do not specialize core code or demos around a single creator style. Add looks as presets.

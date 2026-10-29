@@ -10,6 +10,11 @@ pub mod gpu;
 pub mod plan;
 pub mod render;
 
+mod effects;
+mod font;
+
 pub use compose::{CompositeContext, CompositorBackend, CpuCompositor, FrameBuffer};
+pub use decode::{probe_media, DecodedFrame, FrameDecoder, MediaInfo};
+pub use encode::VideoEncoder;
 pub use plan::load_plan;
 pub use render::render_plan;

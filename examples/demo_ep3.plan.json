@@ -1,86 +1,82 @@
 {
   "schema_version": "0.1.0",
   "output": {
-    "width": 1920,
-    "height": 1080,
+    "width": 1080,
+    "height": 1920,
     "fps": 30,
-    "duration_seconds": 5.0,
+    "duration_seconds": 10.0,
     "pixel_format": "yuv420p",
-    "background": "#101820"
+    "background": "#0B1016"
   },
   "assets": [
-    { "id": "ep3_clip", "path": "media/ep3/clip.mp4", "kind": "video" },
-    { "id": "ep3_logo", "path": "media/ep3/logo.png", "kind": "image" }
+    {
+      "id": "ep3_clip",
+      "path": "/workspace/yt-shorts/ep3/deliver/ep3_short.mp4",
+      "kind": "video"
+    }
   ],
   "layers": [
     {
       "id": "background",
       "type": "solid",
-      "name": "Background",
+      "name": "Background fill",
       "in": 0.0,
-      "out": 5.0,
+      "out": 10.0,
       "z_order": 0,
-      "color": "#101820"
+      "color": "#0B1016"
     },
     {
-      "id": "clip",
+      "id": "ep3_video",
       "type": "video",
-      "name": "Episode 3 clip",
+      "name": "Episode 3 portrait source",
       "in": 0.0,
-      "out": 5.0,
+      "out": 10.0,
       "z_order": 10,
       "asset_id": "ep3_clip",
+      "source_in": 2.0,
       "opacity": 1.0,
       "blend_mode": "normal",
       "effects": [
         {
+          "type": "vignette",
+          "params": { "amount": 0.35 },
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "id": "warm_grade",
+      "type": "adjustment",
+      "name": "Warm mid-section grade",
+      "in": 3.5,
+      "out": 6.5,
+      "z_order": 20,
+      "opacity": 1.0,
+      "effects": [
+        {
           "type": "color_grade",
           "params": {
-            "exposure": 0.0,
-            "contrast": 1.0,
-            "saturation": 1.0
+            "exposure": 0.12,
+            "contrast": 1.18,
+            "saturation": 1.15
           },
           "enabled": true
         }
       ]
     },
     {
-      "id": "logo_parent",
-      "type": "null",
-      "name": "Logo rig",
-      "in": 0.0,
-      "out": 5.0,
-      "z_order": 20
-    },
-    {
-      "id": "logo",
-      "type": "image",
-      "name": "Logo",
+      "id": "discipline_shape",
+      "type": "shape",
+      "name": "Screen-blue ellipse",
       "in": 1.0,
-      "out": 4.5,
-      "z_order": 21,
-      "asset_id": "ep3_logo",
-      "parent_id": "logo_parent",
-      "opacity": 0.95,
-      "keyframes": {
-        "transform.x": [
-          { "t": 0.0, "v": -120.0, "easing": "ease_out" },
-          { "t": 2.0, "v": 0.0, "easing": "ease_in_out" }
-        ]
-      }
-    },
-    {
-      "id": "title",
-      "type": "text",
-      "name": "Episode title",
-      "in": 0.5,
-      "out": 4.0,
-      "z_order": 30,
-      "content": "Episode 3",
-      "font_size": 96.0,
-      "font_family": "Inter",
-      "color": "#F2F5F7",
-      "align": "center",
+      "out": 9.0,
+      "z_order": 25,
+      "shape": "ellipse",
+      "width": 760.0,
+      "height": 760.0,
+      "fill": "#3FA9FF",
+      "opacity": 0.22,
+      "blend_mode": "screen",
       "transform": {
         "x": 0.0,
         "y": 360.0,
@@ -89,6 +85,53 @@
         "rotation_deg": 0.0,
         "anchor_x": 0.5,
         "anchor_y": 0.5
+      }
+    },
+    {
+      "id": "title_rig",
+      "type": "null",
+      "name": "Animated title rig",
+      "in": 0.0,
+      "out": 10.0,
+      "z_order": 30,
+      "transform": {
+        "x": 0.0,
+        "y": -430.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0,
+        "rotation_deg": 0.0,
+        "anchor_x": 0.5,
+        "anchor_y": 0.5
+      },
+      "keyframes": {
+        "transform.x": [
+          { "t": 0.0, "v": -230.0, "easing": "ease_in_out" },
+          { "t": 8.5, "v": 230.0, "easing": "ease_in_out" }
+        ]
+      }
+    },
+    {
+      "id": "discipline_title",
+      "type": "text",
+      "name": "DISCIPLINE title",
+      "in": 0.5,
+      "out": 9.5,
+      "z_order": 31,
+      "parent_id": "title_rig",
+      "content": "DISCIPLINE",
+      "font_size": 110.0,
+      "font_family": "builtin-5x7",
+      "color": "#F4F7FF",
+      "align": "center",
+      "opacity": 1.0,
+      "blend_mode": "normal",
+      "keyframes": {
+        "opacity": [
+          { "t": 0.0, "v": 0.0, "easing": "ease_in" },
+          { "t": 1.0, "v": 1.0, "easing": "linear" },
+          { "t": 7.5, "v": 1.0, "easing": "ease_out" },
+          { "t": 8.7, "v": 0.0, "easing": "linear" }
+        ]
       }
     }
   ],

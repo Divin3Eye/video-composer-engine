@@ -1,3 +1,8 @@
 /target
 /out
 *.mp4
+
+/workspace/
+*.mp4
+!examples/**
+*.mp4
