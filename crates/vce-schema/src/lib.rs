@@ -154,6 +154,18 @@ pub struct Layer {
     pub stroke: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stroke_width: Option<f64>,
+    /// Extra horizontal gap between glyphs, in pixels. Negative values tighten text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub letter_spacing: Option<f64>,
+    /// Line advance multiplier for `\n`-separated text. Defaults to 1.2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_height: Option<f64>,
+    /// Optional caption/callout box drawn behind text glyphs, as `#RRGGBB`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<String>,
+    /// Padding between the text background box and the glyphs, in pixels.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_padding: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -619,6 +631,42 @@ fn validate_layer(
                 ));
             }
             require_color(layer.color.as_deref(), &format!("{path}.color"), "text", errors);
+            if let Some(spacing) = layer.letter_spacing {
+                if !spacing.is_finite() {
+                    errors.push(ValidationError::new(
+                        format!("{path}.letter_spacing"),
+                        "invalid_text_metric",
+                        "letter_spacing must be finite",
+                    ));
+                }
+            }
+            if let Some(line_height) = layer.line_height {
+                if !line_height.is_finite() || line_height <= 0.0 {
+                    errors.push(ValidationError::new(
+                        format!("{path}.line_height"),
+                        "invalid_text_metric",
+                        "line_height must be a finite number greater than zero",
+                    ));
+                }
+            }
+            if let Some(padding) = layer.background_padding {
+                if !padding.is_finite() || padding < 0.0 {
+                    errors.push(ValidationError::new(
+                        format!("{path}.background_padding"),
+                        "invalid_background_padding",
+                        "background_padding must be a finite, non-negative number",
+                    ));
+                }
+            }
+            if let Some(background) = &layer.background {
+                if parse_hex_color(background).is_none() {
+                    errors.push(ValidationError::new(
+                        format!("{path}.background"),
+                        "invalid_color",
+                        "text background must be #RRGGBB",
+                    ));
+                }
+            }
         }
         LayerType::Shape => {
             if layer.shape.is_none() {
@@ -843,6 +891,7 @@ pub fn effective_duration(plan: &Plan) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     const GOOD_PLAN: &str = r##"{
       "schema_version": "0.1.0",
@@ -920,6 +969,90 @@ mod tests {
             Value::String("https://json-schema.org/draft/2020-12/schema".to_string())
         );
         assert_eq!(schema["properties"]["schema_version"]["const"], "0.1.0");
+    }
+
+    fn text_layer(id: &str) -> Layer {
+        let mut layer = good_plan().layers[0].clone();
+        layer.id = id.to_string();
+        layer.layer_type = LayerType::Text;
+        layer.content = Some("HELLO\nWORLD".to_string());
+        layer.font_size = Some(48.0);
+        layer.color = Some("#FFFFFF".to_string());
+        layer.background = Some("#101820".to_string());
+        layer.background_padding = Some(12.0);
+        layer.letter_spacing = Some(1.5);
+        layer.line_height = Some(1.3);
+        layer
+    }
+
+    #[test]
+    fn text_motion_graphics_fields_validate() {
+        let mut plan = good_plan();
+        plan.layers.push(text_layer("caption"));
+        assert_eq!(validate_plan(&plan), Ok(()));
+    }
+
+    #[test]
+    fn text_background_padding_must_be_non_negative() {
+        let mut plan = good_plan();
+        let mut caption = text_layer("caption");
+        caption.background_padding = Some(-1.0);
+        plan.layers.push(caption);
+        let errors = validate_plan(&plan).expect_err("plan should fail");
+        assert!(errors
+            .iter()
+            .any(|e| e.code == "invalid_background_padding"));
+    }
+
+    #[test]
+    fn text_line_height_must_be_positive() {
+        let mut plan = good_plan();
+        let mut caption = text_layer("caption");
+        caption.line_height = Some(0.0);
+        plan.layers.push(caption);
+        let errors = validate_plan(&plan).expect_err("plan should fail");
+        assert!(errors.iter().any(|e| e.code == "invalid_text_metric"));
+    }
+
+    #[test]
+    fn text_background_must_be_hex() {
+        let mut plan = good_plan();
+        let mut caption = text_layer("caption");
+        caption.background = Some("black".to_string());
+        plan.layers.push(caption);
+        let errors = validate_plan(&plan).expect_err("plan should fail");
+        assert!(errors.iter().any(|e| e.code == "invalid_color"));
+    }
+
+    #[test]
+    fn shape_size_keyframes_validate() {
+        let mut plan = good_plan();
+        let mut bar = good_plan().layers[0].clone();
+        bar.id = "bar".to_string();
+        bar.layer_type = LayerType::Shape;
+        bar.shape = Some(ShapeKind::Rect);
+        bar.width = Some(10.0);
+        bar.height = Some(20.0);
+        bar.fill = Some("#00FF00".to_string());
+        let mut frames = HashMap::new();
+        frames.insert(
+            "width".to_string(),
+            vec![
+                Keyframe {
+                    t: 0.0,
+                    v: json!(10.0),
+                    easing: Some(Easing::Linear),
+                },
+                Keyframe {
+                    t: 1.0,
+                    v: json!(200.0),
+                    easing: None,
+                },
+            ],
+        );
+        bar.keyframes = Some(frames);
+        plan.layers.push(bar);
+        assert_eq!(validate_plan(&plan), Ok(()));
     }
 
     #[test]

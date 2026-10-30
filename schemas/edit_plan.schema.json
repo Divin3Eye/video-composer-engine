@@ -92,7 +92,11 @@
         "height": { "type": "number", "exclusiveMinimum": 0 },
         "fill": { "$ref": "#/$defs/color" },
         "stroke": { "$ref": "#/$defs/color" },
-        "stroke_width": { "type": "number", "minimum": 0 }
+        "stroke_width": { "type": "number", "minimum": 0 },
+        "letter_spacing": { "type": "number" },
+        "line_height": { "type": "number", "exclusiveMinimum": 0 },
+        "background": { "$ref": "#/$defs/color" },
+        "background_padding": { "type": "number", "minimum": 0 }
       },
       "allOf": [
         {

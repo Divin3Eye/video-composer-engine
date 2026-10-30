@@ -1,0 +1,131 @@
+{
+  "schema_version": "0.1.0",
+  "output": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "duration_seconds": 6.0,
+    "pixel_format": "yuv420p",
+    "background": "#0B1016"
+  },
+  "assets": [],
+  "layers": [
+    {
+      "id": "background",
+      "type": "solid",
+      "name": "Backdrop",
+      "in": 0.0,
+      "out": 6.0,
+      "z_order": 0,
+      "color": "#0B1016"
+    },
+    {
+      "id": "progress_track",
+      "type": "shape",
+      "name": "Progress track",
+      "in": 0.0,
+      "out": 6.0,
+      "z_order": 10,
+      "shape": "rect",
+      "width": 640.0,
+      "height": 16.0,
+      "fill": "#1E2A38",
+      "transform": { "x": 0.0, "y": 760.0 }
+    },
+    {
+      "id": "progress_fill",
+      "type": "shape",
+      "name": "Progress fill (keyframed width)",
+      "in": 0.0,
+      "out": 6.0,
+      "z_order": 11,
+      "shape": "rect",
+      "width": 640.0,
+      "height": 16.0,
+      "fill": "#3FA9FF",
+      "transform": {
+        "x": -320.0,
+        "y": 760.0,
+        "anchor_x": 0.0,
+        "anchor_y": 0.5
+      },
+      "keyframes": {
+        "width": [
+          { "t": 0.0, "v": 1.0, "easing": "linear" },
+          { "t": 5.5, "v": 640.0, "easing": "linear" }
+        ]
+      }
+    },
+    {
+      "id": "caption",
+      "type": "text",
+      "name": "Caption with auto-fit pill",
+      "in": 0.3,
+      "out": 5.6,
+      "z_order": 30,
+      "content": "NEW EPISODE\nDISCIPLINE",
+      "font_size": 64.0,
+      "font_family": "builtin-5x7",
+      "color": "#F4F7FF",
+      "align": "center",
+      "letter_spacing": 2.0,
+      "line_height": 1.25,
+      "background": "#101820",
+      "background_padding": 28.0,
+      "transform": { "x": 0.0, "y": -300.0 },
+      "keyframes": {
+        "opacity": [
+          { "t": 0.0, "v": 0.0, "easing": "ease_out" },
+          { "t": 0.4, "v": 1.0, "easing": "linear" },
+          { "t": 4.7, "v": 1.0, "easing": "ease_in" },
+          { "t": 5.3, "v": 0.0, "easing": "linear" }
+        ]
+      }
+    },
+    {
+      "id": "callout_rig",
+      "type": "null",
+      "name": "Callout slide rig",
+      "in": 1.0,
+      "out": 5.0,
+      "z_order": 40,
+      "transform": { "x": 0.0, "y": -520.0 },
+      "keyframes": {
+        "transform.x": [
+          { "t": 0.0, "v": -900.0, "easing": "ease_out" },
+          { "t": 0.6, "v": 0.0, "easing": "ease_out" }
+        ]
+      }
+    },
+    {
+      "id": "callout_card",
+      "type": "shape",
+      "name": "Callout card (parented)",
+      "in": 1.0,
+      "out": 5.0,
+      "z_order": 41,
+      "parent_id": "callout_rig",
+      "shape": "rect",
+      "width": 760.0,
+      "height": 180.0,
+      "fill": "#F4F7FF",
+      "transform": { "x": 0.0, "y": 0.0 }
+    },
+    {
+      "id": "callout_text",
+      "type": "text",
+      "name": "Callout label (parented)",
+      "in": 1.0,
+      "out": 5.0,
+      "z_order": 42,
+      "parent_id": "callout_rig",
+      "content": "GUEST: DR. LEE",
+      "font_size": 40.0,
+      "font_family": "builtin-5x7",
+      "color": "#0B1016",
+      "align": "center",
+      "letter_spacing": 1.0,
+      "transform": { "x": 0.0, "y": 0.0 }
+    }
+  ]
+}

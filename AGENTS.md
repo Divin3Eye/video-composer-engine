@@ -69,6 +69,24 @@ nulls, at the same timeline time):
 - For a whole-scene punch or shake, parent the layers to a `null` layer and
   keyframe the null's transform.
 
+## Motion graphics: captions, callouts, progress bars
+
+- Progress bars/wipes: prefer transform scale keyframes (`transform.scale_x` /
+  `transform.scale_y`), which work on any layer and keep the raster cached. Shapes
+  and solids also accept `width` / `height` keyframes; those resample the raster
+  per frame, so set `transform.anchor_x = 0` (and a matching `transform.x`) when a
+  bar should grow from its left edge.
+- Captions: text layers may set `background` (`#RRGGBB`) and `background_padding`
+  (pixels) for an auto-fit pill/box behind the glyphs. `letter_spacing` is in
+  pixels; `line_height` is a multiplier of `font_size` (default `1.2`) and applies
+  to `\n`-separated lines. For richer cards, compose a `shape` under `text` and
+  give both the same `parent_id` so they slide/fade together.
+- Callout cards: use a `null` rig with keyframes and parent the card shape + text
+  to it; render order still comes from `z_order`.
+- SFX: short `audio` layers with `source_in` / `source_out`, `volume`, and `volume`
+  keyframes are supported by the audio mix pass; keep layer times on the same
+  seconds timeline as visuals.
+
 ## VEI facts
 
 - VEI metadata is optional and opaque to the engine.

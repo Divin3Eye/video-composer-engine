@@ -197,10 +197,17 @@ impl CpuCompositor {
         time: f64,
         speed: f64,
     ) -> Result<Option<Arc<LayerRaster>>> {
-        if matches!(
+        let size_is_keyframed = matches!(layer.layer_type, LayerType::Solid | LayerType::Shape)
+            && layer
+                .keyframes
+                .as_ref()
+                .map(|frames| frames.contains_key("width") || frames.contains_key("height"))
+                .unwrap_or(false);
+        let cacheable = matches!(
             layer.layer_type,
             LayerType::Solid | LayerType::Shape | LayerType::Text
-        ) {
+        ) && !size_is_keyframed;
+        if cacheable {
             if let Some(cached) = self.static_rasters.get(&layer.id) {
                 return Ok(Some(Arc::clone(cached)));
             }
@@ -224,16 +231,20 @@ impl CpuCompositor {
                 }
             }
             LayerType::Solid => {
-                let width = layer
+                let base_width = layer
                     .width
                     .filter(|v| *v > 0.0)
-                    .map(|v| v.round() as u32)
-                    .unwrap_or(self.width);
-                let height = layer
+                    .unwrap_or(self.width as f64);
+                let base_height = layer
                     .height
                     .filter(|v| *v > 0.0)
-                    .map(|v| v.round() as u32)
-                    .unwrap_or(self.height);
+                    .unwrap_or(self.height as f64);
+                let width = resolve_dimension(layer, "width", base_width, time)
+                    .max(1.0)
+                    .round() as u32;
+                let height = resolve_dimension(layer, "height", base_height, time)
+                    .max(1.0)
+                    .round() as u32;
                 let [r, g, b] = color_rgb(layer.color.as_deref().unwrap_or("#000000"));
                 let mut rgba = vec![0_u8; width as usize * height as usize * 4];
                 for px in rgba.chunks_exact_mut(4) {
@@ -245,15 +256,16 @@ impl CpuCompositor {
                     rgba,
                 }
             }
-            LayerType::Shape => render_shape(layer),
+            LayerType::Shape => {
+                let width = resolve_dimension(layer, "width", layer.width.unwrap_or(1.0), time);
+                let height = resolve_dimension(layer, "height", layer.height.unwrap_or(1.0), time);
+                render_shape(layer, width, height)
+            }
             LayerType::Text => render_text(layer),
             LayerType::Adjustment | LayerType::Null | LayerType::Audio => return Ok(None),
         };
         let raster = Arc::new(raster);
-        if matches!(
-            layer.layer_type,
-            LayerType::Solid | LayerType::Shape | LayerType::Text
-        ) {
+        if cacheable {
             self.static_rasters
                 .insert(layer.id.clone(), Arc::clone(&raster));
         }
@@ -427,6 +439,16 @@ fn resolve_transform(_plan: &Plan, layer: &Layer, time: f64) -> ResolvedTransfor
     resolved
 }
 
+fn resolve_dimension(layer: &Layer, property: &str, base: f64, time: f64) -> f64 {
+    let local_time = (time - layer.in_sec).max(0.0);
+    if let Some(keyframes) = &layer.keyframes {
+        if let Some(value) = sample_property(keyframes, property, local_time) {
+            return value;
+        }
+    }
+    base
+}
+
 fn sample_property(
     keyframes: &std::collections::HashMap<String, Vec<Keyframe>>,
     property: &str,
@@ -545,42 +567,84 @@ fn color_rgb(color: &str) -> [u8; 3] {
 
 fn render_text(layer: &Layer) -> LayerRaster {
     let content = layer.content.as_deref().unwrap_or("");
-    let chars: Vec<char> = content.chars().collect();
     let font_size = layer.font_size.unwrap_or(48.0).max(1.0);
     let scale = ((font_size / 7.0).round() as i32).max(1);
-    let advance = 6 * scale;
-    let width = ((chars.len() as i32 * 6 - 1).max(1) * scale) as u32;
-    let height = (7 * scale) as u32;
-    let mut rgba = vec![0_u8; width as usize * height as usize * 4];
-    let [r, g, b] = color_rgb(layer.color.as_deref().unwrap_or("#FFFFFF"));
+    let glyph_height = 7 * scale;
+    let spacing = layer.letter_spacing.unwrap_or(0.0).round() as i32;
+    let lines: Vec<&str> = content.split('\n').collect();
+    let line_step = if lines.len() > 1 {
+        (font_size * layer.line_height.unwrap_or(1.2)).round() as i32
+    } else {
+        glyph_height
+    }
+    .max(glyph_height);
 
-    let text_width = width as i32;
-    let offset = match layer.align.unwrap_or(TextAlign::Center) {
-        TextAlign::Left => 0,
-        TextAlign::Center => ((width as i32 - text_width) / 2).max(0),
-        TextAlign::Right => (width as i32 - text_width).max(0),
+    let line_width = |line: &str| -> i32 {
+        let count = line.chars().count() as i32;
+        if count == 0 {
+            0
+        } else {
+            count * 6 * scale - scale + (count - 1) * spacing
+        }
     };
 
-    for (index, ch) in chars.iter().enumerate() {
-        let glyph = glyph_rows(*ch);
-        let glyph_x = offset + index as i32 * advance;
-        for (row, bits) in glyph.iter().enumerate() {
-            for col in 0..5 {
-                if bits & (1 << (4 - col)) == 0 {
-                    continue;
-                }
-                for dy in 0..scale {
-                    for dx in 0..scale {
-                        let x = glyph_x + col * scale + dx;
-                        let y = row as i32 * scale + dy;
-                        if x < 0 || y < 0 || x >= width as i32 || y >= height as i32 {
-                            continue;
+    let text_width = lines
+        .iter()
+        .map(|line| line_width(line))
+        .max()
+        .unwrap_or(0)
+        .max(1);
+    let text_height = glyph_height + (lines.len() as i32 - 1) * line_step;
+    let padding = match &layer.background {
+        Some(_) => layer.background_padding.unwrap_or(0.0).max(0.0).round() as i32,
+        None => 0,
+    };
+    let width = (text_width + padding * 2).max(1) as u32;
+    let height = (text_height + padding * 2).max(1) as u32;
+    let mut rgba = vec![0_u8; width as usize * height as usize * 4];
+
+    if let Some(background) = &layer.background {
+        let [br, bg, bb] = color_rgb(background);
+        for px in rgba.chunks_exact_mut(4) {
+            px.copy_from_slice(&[br, bg, bb, 255]);
+        }
+    }
+
+    let [r, g, b] = color_rgb(layer.color.as_deref().unwrap_or("#FFFFFF"));
+    let align = layer.align.unwrap_or(TextAlign::Center);
+    let advance = 6 * scale + spacing;
+
+    for (line_index, line) in lines.iter().enumerate() {
+        let width_px = line_width(line);
+        let offset = match align {
+            TextAlign::Left => 0,
+            TextAlign::Center => (text_width - width_px) / 2,
+            TextAlign::Right => text_width - width_px,
+        };
+        let origin_x = padding + offset;
+        let origin_y = padding + line_index as i32 * line_step;
+
+        for (index, ch) in line.chars().enumerate() {
+            let glyph = glyph_rows(ch);
+            let glyph_x = origin_x + index as i32 * advance;
+            for (row, bits) in glyph.iter().enumerate() {
+                for col in 0..5 {
+                    if bits & (1 << (4 - col)) == 0 {
+                        continue;
+                    }
+                    for dy in 0..scale {
+                        for dx in 0..scale {
+                            let x = glyph_x + col * scale + dx;
+                            let y = origin_y + row as i32 * scale + dy;
+                            if x < 0 || y < 0 || x >= width as i32 || y >= height as i32 {
+                                continue;
+                            }
+                            let idx = ((y as u32 * width + x as u32) * 4) as usize;
+                            rgba[idx] = r;
+                            rgba[idx + 1] = g;
+                            rgba[idx + 2] = b;
+                            rgba[idx + 3] = 255;
                         }
-                        let idx = ((y as u32 * width + x as u32) * 4) as usize;
-                        rgba[idx] = r;
-                        rgba[idx + 1] = g;
-                        rgba[idx + 2] = b;
-                        rgba[idx + 3] = 255;
                     }
                 }
             }
@@ -594,9 +658,9 @@ fn render_text(layer: &Layer) -> LayerRaster {
     }
 }
 
-fn render_shape(layer: &Layer) -> LayerRaster {
-    let width = layer.width.unwrap_or(1.0).max(1.0).round() as u32;
-    let height = layer.height.unwrap_or(1.0).max(1.0).round() as u32;
+fn render_shape(layer: &Layer, width: f64, height: f64) -> LayerRaster {
+    let width = width.max(1.0).round() as u32;
+    let height = height.max(1.0).round() as u32;
     let mut rgba = vec![0_u8; width as usize * height as usize * 4];
     let [fr, fg, fb] = color_rgb(layer.fill.as_deref().unwrap_or("#FFFFFF"));
     let stroke = layer
@@ -1046,6 +1110,10 @@ mod tests {
             fill: None,
             stroke: None,
             stroke_width: None,
+            letter_spacing: None,
+            line_height: None,
+            background: None,
+            background_padding: None,
         }
     }
 
@@ -1191,5 +1259,79 @@ mod tests {
         // Child is centered at (50, 50) then shifted +20 in x by its parent.
         assert_eq!(frame.pixel(70, 50), [0xFF, 0xFF, 0xFF, 0xFF]);
         assert_eq!(frame.pixel(50, 50), [0, 0, 0, 0xFF]);
+    }
+
+    #[test]
+    fn shape_size_keyframes_are_sampled_per_frame() {
+        let mut layer = base_layer("bar", LayerType::Shape, 0);
+        layer.shape = Some(vce_schema::ShapeKind::Rect);
+        layer.width = Some(10.0);
+        layer.height = Some(10.0);
+        layer.fill = Some("#FFFFFF".to_string());
+        let mut frames = HashMap::new();
+        frames.insert(
+            "width".to_string(),
+            vec![
+                Keyframe {
+                    t: 0.0,
+                    v: json!(10.0),
+                    easing: Some(Easing::Linear),
+                },
+                Keyframe {
+                    t: 1.0,
+                    v: json!(110.0),
+                    easing: None,
+                },
+            ],
+        );
+        layer.keyframes = Some(frames);
+        let plan = plan_with(vec![layer.clone()], 200, 100);
+        let mut compositor = CpuCompositor::new(&plan.output);
+
+        let start = compositor.rasterize(&layer, 0.0, 1.0).unwrap().unwrap();
+        let middle = compositor.rasterize(&layer, 0.5, 1.0).unwrap().unwrap();
+        assert_eq!(start.width, 10);
+        assert_eq!(middle.width, 60);
+        assert_eq!(middle.height, 10);
+    }
+
+    #[test]
+    fn text_background_pill_wraps_glyphs() {
+        let mut layer = base_layer("caption", LayerType::Text, 0);
+        layer.content = Some("A".to_string());
+        layer.font_size = Some(7.0);
+        layer.color = Some("#FFFFFF".to_string());
+        layer.background = Some("#FF0000".to_string());
+        layer.background_padding = Some(2.0);
+
+        let raster = render_text(&layer);
+        assert_eq!(raster.width, 9);
+        assert_eq!(raster.height, 11);
+        assert_eq!(&raster.rgba[0..4], &[0xFF, 0x00, 0x00, 0xFF]);
+
+        // Glyph `A` top row is 01110, so the pixel at padding + column 1 is lit.
+        let idx = (2 * raster.width as usize + 3) * 4;
+        assert_eq!(&raster.rgba[idx..idx + 4], &[0xFF, 0xFF, 0xFF, 0xFF]);
+    }
+
+    #[test]
+    fn text_letter_spacing_and_multiline_metrics() {
+        let mut layer = base_layer("caption", LayerType::Text, 0);
+        layer.font_size = Some(7.0);
+        layer.color = Some("#FFFFFF".to_string());
+        layer.content = Some("AB".to_string());
+        layer.letter_spacing = Some(2.0);
+
+        let raster = render_text(&layer);
+        assert_eq!(raster.width, 13);
+        assert_eq!(raster.height, 7);
+
+        layer.content = Some("A\nB".to_string());
+        layer.letter_spacing = Some(0.0);
+        layer.line_height = Some(2.0);
+
+        let raster = render_text(&layer);
+        assert_eq!(raster.width, 5);
+        assert_eq!(raster.height, 21);
     }
 }

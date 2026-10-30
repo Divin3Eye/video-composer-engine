@@ -33,6 +33,8 @@ edit_plan.json
 - Times are seconds; `in` is inclusive and `out` is exclusive.
 - `parent_id` creates a transform hierarchy. Parent transforms multiply into children (`parent -> child`).
 - `keyframes` map property paths (for example `transform.x`) to time/value/easing samples.
+- Shapes and solids accept `width` / `height` keyframes (resampled per frame); transform scale keyframes remain the cheaper path for progress bars and wipes.
+- Text supports `background` / `background_padding` for caption pills, `letter_spacing` in pixels, and `line_height` as a `font_size` multiplier for `\n`-separated lines.
 - `vei` is optional pass-through metadata. The engine never invents VEI facts.
 
 ## Module map
